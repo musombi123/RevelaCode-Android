@@ -57,6 +57,25 @@ public class RevelaLocalDatabasePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void getDeviceId(PluginCall call) {
+        try {
+            JSONObject current = database.kvGet("device", "installation");
+            String deviceId = current == null ? "" : current.optString("device_id", "");
+            if (deviceId.trim().isEmpty()) {
+                deviceId = java.util.UUID.randomUUID().toString();
+                JSONObject saved = new JSONObject();
+                saved.put("device_id", deviceId);
+                database.kvPut("device", "installation", saved);
+            }
+            JSObject result = new JSObject();
+            result.put("deviceId", deviceId);
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not establish the installation device ID: " + error.getMessage(), error);
+        }
+    }
+
+    @PluginMethod
     public void pendingBatch(PluginCall call) {
         try {
             String scope = required(call.getString("scope"), "scope");
