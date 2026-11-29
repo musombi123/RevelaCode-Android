@@ -90,6 +90,18 @@ public class RevelaLocalDatabasePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void pendingCount(PluginCall call) {
+        try {
+            String scope = required(call.getString("scope"), "scope");
+            JSObject result = new JSObject();
+            result.put("count", database.pendingCount(scope));
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not count pending SQLite sync events: " + error.getMessage(), error);
+        }
+    }
+
+    @PluginMethod
     public void acknowledgeBatch(PluginCall call) {
         try {
             String scope = required(call.getString("scope"), "scope");
@@ -360,6 +372,14 @@ public class RevelaLocalDatabasePlugin extends Plugin {
                 }
             }
             return rows;
+        }
+
+        synchronized int pendingCount(String scope) {
+            try (Cursor cursor = getReadableDatabase().rawQuery(
+                    "SELECT COUNT(*) FROM sync_queue WHERE scope=? AND status='pending'",
+                    new String[]{scope})) {
+                return cursor.moveToFirst() ? cursor.getInt(0) : 0;
+            }
         }
 
         synchronized void acknowledge(String scope, JSArray ids) throws Exception {
