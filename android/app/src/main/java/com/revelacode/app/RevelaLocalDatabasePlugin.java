@@ -370,10 +370,11 @@ public class RevelaLocalDatabasePlugin extends Plugin {
                     JSONObject item = failed.getJSONObject(i);
                     ContentValues values = new ContentValues();
                     values.put("status", "failed");
-                    values.put("attempts", 1);
                     values.put("last_error", item.optString("message", "Server rejected this event."));
-                    db.update("sync_queue", values, "scope=? AND event_id=?",
-                            new String[]{scope, item.optString("event_id")});
+                    db.execSQL(
+                            "UPDATE sync_queue SET status='failed', attempts=attempts+1, last_error=? WHERE scope=? AND event_id=?",
+                            new Object[]{values.getAsString("last_error"), scope, item.optString("event_id")}
+                    );
                 }
                 db.setTransactionSuccessful();
             } finally {
@@ -435,13 +436,12 @@ public class RevelaLocalDatabasePlugin extends Plugin {
         synchronized JSArray kvList(String store) throws Exception {
             JSArray rows = new JSArray();
             try (Cursor cursor = getReadableDatabase().rawQuery(
-                    "SELECT row_key,value_enc FROM offline_kv WHERE store_name=?",
+                    "SELECT row_key,value_enc FROM offline_kv WHERE store_name=? ORDER BY updated_at DESC",
                     new String[]{store})) {
                 while (cursor.moveToNext()) {
-                    JSObject row = new JSObject();
-                    row.put("key", cursor.getString(0));
-                    row.put("value", new JSObject(decrypt(cursor.getString(1))));
-                    rows.put(row);
+                    JSONObject value = new JSONObject(decrypt(cursor.getString(1)));
+                    if (!value.has("key")) value.put("key", cursor.getString(0));
+                    rows.put(new JSObject(value.toString()));
                 }
             }
             return rows;
