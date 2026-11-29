@@ -102,6 +102,32 @@ public class RevelaLocalDatabasePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void reconciliationList(PluginCall call) {
+        try {
+            String scope = required(call.getString("scope"), "scope");
+            int limit = Math.max(1, Math.min(100, call.getInt("limit", 20)));
+            JSObject result = new JSObject();
+            result.put("items", database.reconciliationList(scope, limit));
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not read events awaiting reconciliation: " + error.getMessage(), error);
+        }
+    }
+
+    @PluginMethod
+    public void approveReconciliation(PluginCall call) {
+        try {
+            String scope = required(call.getString("scope"), "scope");
+            String eventId = required(call.getString("eventId"), "eventId");
+            JSObject result = new JSObject();
+            result.put("approved", database.approveReconciliation(scope, eventId));
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not approve safe retry: " + error.getMessage(), error);
+        }
+    }
+
+    @PluginMethod
     public void acknowledgeBatch(PluginCall call) {
         try {
             String scope = required(call.getString("scope"), "scope");
@@ -273,6 +299,10 @@ public class RevelaLocalDatabasePlugin extends Plugin {
             String recordId = event.optString("record_id", eventId);
             String businessId = event.optString("business_id", "");
             String deviceId = required(event.optString("device_id"), "device_id");
+            String syncStatus = event.optString("sync_status", "pending");
+            if (!Arrays.asList("pending", "reconciliation_required").contains(syncStatus)) {
+                throw new IllegalArgumentException("unsupported initial sync status");
+            }
             String updatedAt = event.optString("updated_at", "");
             int version = Math.max(1, event.optInt("version", 1));
             JSONObject record = event.optJSONObject("record");
@@ -346,7 +376,7 @@ public class RevelaLocalDatabasePlugin extends Plugin {
                 queued.put("version", version);
                 queued.put("updated_at", timestamp);
                 queued.put("payload_enc", encrypted);
-                queued.put("status", "pending");
+                queued.put("status", syncStatus);
                 queued.put("attempts", 0);
                 queued.put("created_at", java.time.Instant.now().toString());
                 db.insertOrThrow("sync_queue", null, queued);
@@ -378,6 +408,38 @@ public class RevelaLocalDatabasePlugin extends Plugin {
                 }
             }
             return rows;
+        }
+
+        synchronized JSArray reconciliationList(String scope, int limit) {
+            JSArray rows = new JSArray();
+            try (Cursor cursor = getReadableDatabase().rawQuery(
+                    "SELECT event_id,module,entity,record_id,created_at,last_error FROM sync_queue WHERE scope=? AND status='reconciliation_required' ORDER BY created_at ASC LIMIT ?",
+                    new String[]{scope, String.valueOf(limit)})) {
+                while (cursor.moveToNext()) {
+                    JSObject item = new JSObject();
+                    item.put("event_id", cursor.getString(0));
+                    item.put("module", cursor.getString(1));
+                    item.put("entity", cursor.getString(2));
+                    item.put("record_id", cursor.getString(3));
+                    item.put("created_at", cursor.getString(4));
+                    item.put("last_error", cursor.getString(5));
+                    rows.put(item);
+                }
+            }
+            return rows;
+        }
+
+        synchronized boolean approveReconciliation(String scope, String eventId) {
+            ContentValues values = new ContentValues();
+            values.put("status", "pending");
+            values.put("last_error", "");
+            int changed = getWritableDatabase().update(
+                    "sync_queue",
+                    values,
+                    "scope=? AND event_id=? AND status='reconciliation_required'",
+                    new String[]{scope, eventId}
+            );
+            return changed == 1;
         }
 
         synchronized int pendingCount(String scope) {
