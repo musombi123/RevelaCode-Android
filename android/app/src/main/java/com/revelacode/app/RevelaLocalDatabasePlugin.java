@@ -76,6 +76,45 @@ public class RevelaLocalDatabasePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void secureSessionGet(PluginCall call) {
+        try {
+            String key = required(call.getString("key"), "key");
+            JSObject result = new JSObject();
+            result.put("value", database.secureSessionGet(key));
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not read the encrypted session: " + error.getMessage(), error);
+        }
+    }
+
+    @PluginMethod
+    public void secureSessionSet(PluginCall call) {
+        try {
+            String key = required(call.getString("key"), "key");
+            String value = required(call.getString("value"), "value");
+            database.secureSessionSet(key, value);
+            JSObject result = new JSObject();
+            result.put("saved", true);
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not save the encrypted session: " + error.getMessage(), error);
+        }
+    }
+
+    @PluginMethod
+    public void secureSessionDelete(PluginCall call) {
+        try {
+            String key = required(call.getString("key"), "key");
+            database.secureSessionDelete(key);
+            JSObject result = new JSObject();
+            result.put("saved", true);
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not clear the encrypted session: " + error.getMessage(), error);
+        }
+    }
+
+    @PluginMethod
     public void pendingBatch(PluginCall call) {
         try {
             String scope = required(call.getString("scope"), "scope");
@@ -232,7 +271,7 @@ public class RevelaLocalDatabasePlugin extends Plugin {
 
     private static final class LocalDatabase extends SQLiteOpenHelper {
         private static final String DB_NAME = "revelacode_offline.db";
-        private static final int DB_VERSION = 2;
+        private static final int DB_VERSION = 3;
         private static final String KEY_ALIAS = "RevelaCodeOfflineDataV1";
 
         LocalDatabase(Context context) {
@@ -264,6 +303,8 @@ public class RevelaLocalDatabasePlugin extends Plugin {
             db.execSQL("CREATE TABLE offline_kv (" +
                     "store_name TEXT NOT NULL, row_key TEXT NOT NULL, value_enc TEXT NOT NULL, " +
                     "updated_at TEXT NOT NULL, PRIMARY KEY(store_name,row_key))");
+            db.execSQL("CREATE TABLE secure_session (" +
+                    "entry_key TEXT PRIMARY KEY, value_enc TEXT NOT NULL, updated_at TEXT NOT NULL)");
         }
 
         private void createMutableTable(SQLiteDatabase db, String table) {
@@ -287,6 +328,9 @@ public class RevelaLocalDatabasePlugin extends Plugin {
             // Forward-only migrations preserve queued events across app upgrades.
             if (oldVersion < 2) {
                 db.execSQL("ALTER TABLE sync_queue ADD COLUMN business_id TEXT");
+            }
+            if (oldVersion < 3) {
+                db.execSQL("CREATE TABLE secure_session (entry_key TEXT PRIMARY KEY, value_enc TEXT NOT NULL, updated_at TEXT NOT NULL)");
             }
         }
 
@@ -408,6 +452,29 @@ public class RevelaLocalDatabasePlugin extends Plugin {
                 }
             }
             return rows;
+        }
+
+        synchronized String secureSessionGet(String key) throws Exception {
+            try (Cursor cursor = getReadableDatabase().rawQuery(
+                    "SELECT value_enc FROM secure_session WHERE entry_key=?",
+                    new String[]{key})) {
+                if (!cursor.moveToFirst()) return "";
+                return decrypt(cursor.getString(0));
+            }
+        }
+
+        synchronized void secureSessionSet(String key, String value) throws Exception {
+            ContentValues row = new ContentValues();
+            row.put("entry_key", key);
+            row.put("value_enc", encrypt(value));
+            row.put("updated_at", java.time.Instant.now().toString());
+            getWritableDatabase().insertWithOnConflict(
+                    "secure_session", null, row, SQLiteDatabase.CONFLICT_REPLACE
+            );
+        }
+
+        synchronized void secureSessionDelete(String key) {
+            getWritableDatabase().delete("secure_session", "entry_key=?", new String[]{key});
         }
 
         synchronized JSArray reconciliationList(String scope, int limit) {
