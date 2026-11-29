@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(RevelaPermissionsPlugin.class);
         registerPlugin(RevelaDownloadPlugin.class);
+        registerPlugin(RevelaLocalDatabasePlugin.class);
         super.onCreate(savedInstanceState);
         applyImmersiveAppNavigation();
         attachSecureDesignDownloads();
