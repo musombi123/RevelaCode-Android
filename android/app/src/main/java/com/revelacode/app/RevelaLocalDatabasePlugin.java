@@ -206,7 +206,7 @@ public class RevelaLocalDatabasePlugin extends Plugin {
 
     private static final class LocalDatabase extends SQLiteOpenHelper {
         private static final String DB_NAME = "revelacode_offline.db";
-        private static final int DB_VERSION = 1;
+        private static final int DB_VERSION = 2;
         private static final String KEY_ALIAS = "RevelaCodeOfflineDataV1";
 
         LocalDatabase(Context context) {
@@ -225,7 +225,7 @@ public class RevelaLocalDatabasePlugin extends Plugin {
             createAppendTable(db, "transactions");
             db.execSQL("CREATE TABLE sync_queue (" +
                     "event_id TEXT PRIMARY KEY, scope TEXT NOT NULL, module TEXT NOT NULL, " +
-                    "entity TEXT NOT NULL, operation TEXT NOT NULL, record_id TEXT, " +
+                    "entity TEXT NOT NULL, operation TEXT NOT NULL, record_id TEXT, business_id TEXT, " +
                     "device_id TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL, " +
                     "payload_enc TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', " +
                     "attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, created_at TEXT NOT NULL)");
@@ -258,7 +258,10 @@ public class RevelaLocalDatabasePlugin extends Plugin {
 
         @Override
         public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-            // Add forward-only migrations here. Never drop locally queued records.
+            // Forward-only migrations preserve queued events across app upgrades.
+            if (oldVersion < 2) {
+                db.execSQL("ALTER TABLE sync_queue ADD COLUMN business_id TEXT");
+            }
         }
 
         synchronized void saveRecord(JSONObject event) throws Exception {
@@ -268,6 +271,7 @@ public class RevelaLocalDatabasePlugin extends Plugin {
             String entity = required(event.optString("entity"), "entity");
             String operation = required(event.optString("operation", "create"), "operation");
             String recordId = event.optString("record_id", eventId);
+            String businessId = event.optString("business_id", "");
             String deviceId = required(event.optString("device_id"), "device_id");
             String updatedAt = event.optString("updated_at", "");
             int version = Math.max(1, event.optInt("version", 1));
@@ -337,6 +341,7 @@ public class RevelaLocalDatabasePlugin extends Plugin {
                 queued.put("entity", entity);
                 queued.put("operation", operation);
                 queued.put("record_id", recordId);
+                queued.put("business_id", businessId);
                 queued.put("device_id", deviceId);
                 queued.put("version", version);
                 queued.put("updated_at", timestamp);
@@ -354,7 +359,7 @@ public class RevelaLocalDatabasePlugin extends Plugin {
         synchronized JSArray pendingBatch(String scope, int limit) throws Exception {
             JSArray rows = new JSArray();
             try (Cursor cursor = getReadableDatabase().rawQuery(
-                    "SELECT event_id,module,entity,operation,record_id,device_id,version,updated_at,payload_enc " +
+                    "SELECT event_id,module,entity,operation,record_id,business_id,device_id,version,updated_at,payload_enc " +
                             "FROM sync_queue WHERE scope=? AND status='pending' ORDER BY created_at ASC LIMIT ?",
                     new String[]{scope, String.valueOf(limit)})) {
                 while (cursor.moveToNext()) {
@@ -364,10 +369,11 @@ public class RevelaLocalDatabasePlugin extends Plugin {
                     item.put("entity", cursor.getString(2));
                     item.put("operation", cursor.getString(3));
                     item.put("record_id", cursor.getString(4));
-                    item.put("device_id", cursor.getString(5));
-                    item.put("version", cursor.getInt(6));
-                    item.put("updated_at", cursor.getString(7));
-                    item.put("record", new JSObject(decrypt(cursor.getString(8))));
+                    item.put("business_id", cursor.getString(5));
+                    item.put("device_id", cursor.getString(6));
+                    item.put("version", cursor.getInt(7));
+                    item.put("updated_at", cursor.getString(8));
+                    item.put("record", new JSObject(decrypt(cursor.getString(9))));
                     rows.put(item);
                 }
             }
