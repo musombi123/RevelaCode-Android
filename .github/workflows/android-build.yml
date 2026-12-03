@@ -90,7 +90,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: musombi123/RevelaCode-Frontend
-          ref: ${{ github.event.client_payload.frontend_ref || inputs.frontend_ref || (github.event_name == 'pull_request' && 'fix/revelacode-2.2.3-downloads-home-nav' || 'main') }}
+          ref: ${{ github.event.client_payload.frontend_ref || inputs.frontend_ref || (github.event_name == 'pull_request' && github.head_ref == 'feat/verify-trusted-device-android-bundle' && 'feat/explicit-trusted-device-consent' || (github.event_name == 'pull_request' && 'main' || 'main')) }}
           path: frontend
 
       - name: Set up Node.js
