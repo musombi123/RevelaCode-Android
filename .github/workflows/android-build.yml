@@ -1,5 +1,5 @@
 name: Android build and launch verification
-# Next signed production release after v2.2.2: version 2.2.3 / versionCode 7.
+# Next signed production release: version 2.2.4 / versionCode 8.
 
 on:
   push:
@@ -42,12 +42,12 @@ on:
       version_name:
         description: "Android version name"
         required: true
-        default: "2.2.3"
+        default: "2.2.4"
         type: string
       version_code:
         description: "Android version code (must increase for each published release)"
         required: true
-        default: "7"
+        default: "8"
         type: string
 
 permissions:
@@ -65,9 +65,9 @@ jobs:
     timeout-minutes: 60
     env:
       ANDROID_BUILD_TYPE: ${{ github.event.client_payload.build_type || inputs.build_type || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-android-release]') && 'release' || 'debug') }}
-      ANDROID_VERSION_NAME: ${{ github.event.client_payload.version_name || inputs.version_name || '2.2.3' }}
+      ANDROID_VERSION_NAME: ${{ github.event.client_payload.version_name || inputs.version_name || '2.2.4' }}
       VITE_APP_VERSION: ${{ github.event.client_payload.version_name || inputs.version_name || '2.2.3' }}
-      ANDROID_VERSION_CODE: ${{ github.event.client_payload.version_code || inputs.version_code || '7' }}
+      ANDROID_VERSION_CODE: ${{ github.event.client_payload.version_code || inputs.version_code || '8' }}
       # Native bundle must always target the deployed platform APIs; never leave production Vite URLs blank.
       VITE_API_URL: "https://revelacode-backend.onrender.com"
       VITE_API_BASE_URL: "https://revelacode-backend.onrender.com"
