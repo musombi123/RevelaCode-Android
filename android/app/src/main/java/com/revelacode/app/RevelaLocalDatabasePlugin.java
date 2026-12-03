@@ -573,7 +573,7 @@ public class RevelaLocalDatabasePlugin extends Plugin {
         synchronized JSArray listRecords(String scope, String entity, int limit) throws Exception {
             String table = tableFor(entity);
             JSArray rows = new JSArray();
-            boolean appendOnly = Arrays.asList("fees", "inventory", "transactions").contains(table);
+            boolean appendOnly = Arrays.asList("fees", "inventory", "transactions", "attendance", "assessments", "soil_tests", "activities", "harvests").contains(table);
             String sql = appendOnly
                     ? "SELECT event_id,record_id,payload_enc,created_at,device_id FROM " + table + " WHERE scope=? ORDER BY created_at DESC LIMIT ?"
                     : "SELECT record_id,payload_enc,updated_at,device_id,version FROM " + table + " WHERE scope=? ORDER BY updated_at DESC LIMIT ?";
