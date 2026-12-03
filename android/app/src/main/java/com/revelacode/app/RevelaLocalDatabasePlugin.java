@@ -271,7 +271,7 @@ public class RevelaLocalDatabasePlugin extends Plugin {
 
     private static final class LocalDatabase extends SQLiteOpenHelper {
         private static final String DB_NAME = "revelacode_offline.db";
-        private static final int DB_VERSION = 3;
+        private static final int DB_VERSION = 4;
         private static final String KEY_ALIAS = "RevelaCodeOfflineDataV1";
 
         LocalDatabase(Context context) {
@@ -284,10 +284,16 @@ public class RevelaLocalDatabasePlugin extends Plugin {
             createMutableTable(db, "users");
             createMutableTable(db, "students");
             createMutableTable(db, "crops");
+            createMutableTable(db, "products");
             createMutableTable(db, "records");
             createAppendTable(db, "fees");
             createAppendTable(db, "inventory");
             createAppendTable(db, "transactions");
+            createAppendTable(db, "attendance");
+            createAppendTable(db, "assessments");
+            createAppendTable(db, "soil_tests");
+            createAppendTable(db, "activities");
+            createAppendTable(db, "harvests");
             db.execSQL("CREATE TABLE sync_queue (" +
                     "event_id TEXT PRIMARY KEY, scope TEXT NOT NULL, module TEXT NOT NULL, " +
                     "entity TEXT NOT NULL, operation TEXT NOT NULL, record_id TEXT, business_id TEXT, " +
@@ -332,6 +338,14 @@ public class RevelaLocalDatabasePlugin extends Plugin {
             if (oldVersion < 3) {
                 db.execSQL("CREATE TABLE secure_session (entry_key TEXT PRIMARY KEY, value_enc TEXT NOT NULL, updated_at TEXT NOT NULL)");
             }
+            if (oldVersion < 4) {
+                createMutableTable(db, "products");
+                createAppendTable(db, "attendance");
+                createAppendTable(db, "assessments");
+                createAppendTable(db, "soil_tests");
+                createAppendTable(db, "activities");
+                createAppendTable(db, "harvests");
+            }
         }
 
         synchronized void saveRecord(JSONObject event) throws Exception {
@@ -356,7 +370,7 @@ public class RevelaLocalDatabasePlugin extends Plugin {
             }
 
             String table = tableFor(entity);
-            boolean appendOnly = Arrays.asList("fees", "inventory", "transactions").contains(table);
+            boolean appendOnly = Arrays.asList("fees", "inventory", "transactions", "attendance", "assessments", "soil_tests", "activities", "harvests").contains(table);
             if (appendOnly && "update".equals(operation)) {
                 throw new IllegalArgumentException("financial records are append-only");
             }
@@ -559,7 +573,7 @@ public class RevelaLocalDatabasePlugin extends Plugin {
         synchronized JSArray listRecords(String scope, String entity, int limit) throws Exception {
             String table = tableFor(entity);
             JSArray rows = new JSArray();
-            boolean appendOnly = Arrays.asList("fees", "inventory", "transactions").contains(table);
+            boolean appendOnly = Arrays.asList("fees", "inventory", "transactions", "attendance", "assessments", "soil_tests", "activities", "harvests").contains(table);
             String sql = appendOnly
                     ? "SELECT event_id,record_id,payload_enc,created_at,device_id FROM " + table + " WHERE scope=? ORDER BY created_at DESC LIMIT ?"
                     : "SELECT record_id,payload_enc,updated_at,device_id,version FROM " + table + " WHERE scope=? ORDER BY updated_at DESC LIMIT ?";
@@ -633,6 +647,12 @@ public class RevelaLocalDatabasePlugin extends Plugin {
                 case "expense":
                 case "transaction": return "transactions";
                 case "crop": return "crops";
+                case "product": return "products";
+                case "attendance": return "attendance";
+                case "assessment": return "assessments";
+                case "soil_test": return "soil_tests";
+                case "activity": return "activities";
+                case "harvest": return "harvests";
                 default: return "records";
             }
         }
