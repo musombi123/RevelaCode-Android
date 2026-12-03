@@ -2,8 +2,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
-const appVersion = String(process.env.ANDROID_VERSION_NAME || "2.2.3").trim();
-const rawCode = String(process.env.ANDROID_VERSION_CODE || "7").trim();
+const appVersion = String(process.env.ANDROID_VERSION_NAME || "2.2.4").trim();
+const rawCode = String(process.env.ANDROID_VERSION_CODE || "8").trim();
 
 if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(appVersion)) {
   throw new Error("ANDROID_VERSION_NAME must be a semantic version such as 2.2.2.");
