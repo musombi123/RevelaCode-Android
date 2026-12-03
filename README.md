@@ -150,7 +150,7 @@ On Windows, use `android\\gradlew.bat assembleDebug` from the `android` director
 
 ## Release identity
 
-The current Android release baseline is version name `2.2.1` and version code `5`. The preceding published release is `2.2.0` / version code `4`; never reuse a published version code. Debug builds use the same current baseline unless a manual workflow run specifies a different version. Increase version code for each published release. Debug artifacts are for controlled device testing; production releases must be signed with the existing release keystore.
+The latest published Android release is version name `2.2.3` and version code `7`. The next coordinated Android release candidate is `2.2.4` / version code `8`; version code 8 is reserved for that candidate and must not be reused if published. Debug builds use the current candidate baseline unless a manual workflow run specifies a different version. Increase version code for each published release. Debug artifacts are for controlled device testing; production releases must be signed with the existing release keystore.
 
 
 ## Google sign-in (Android)
